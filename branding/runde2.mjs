@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const out = new URL('./logo-options/', import.meta.url).pathname;
+const out = new URL('./logo-options/runde2/', import.meta.url).pathname;
 const bird = fs.readFileSync(new URL('./bird.svg', import.meta.url),'utf8').replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
 const noBeak = bird.replace(/<polygon points="82,31 92,35 82.5,37"[^>]*\/>/,'').replace(/<polygon points="80.5,29.5[^>]*\/>/,'');
 const B = (x,y,s,b=bird) => `<g transform="translate(${x} ${y}) scale(${s})">${b}</g>`;
