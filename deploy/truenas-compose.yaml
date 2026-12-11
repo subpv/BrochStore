@@ -2,7 +2,7 @@
 # Einfügen, die mit ÄNDERN markierten Werte anpassen, Speichern. Anleitung: docs/TRUENAS.md
 services:
   brochstore:
-    image: git.maidev.dk/subpv/brochstore:latest      # ÄNDERN: deine Gitea-Adresse (das Image baut Gitea Actions)
+    image: git.maidev.dk/marlo/brochstore:latest      # das Image baut Gitea Actions beim ersten Release
     container_name: brochstore
     restart: unless-stopped
     user: "568:568"                                   # TrueNAS-Benutzer "apps"; ihm muss der Datenordner gehören
@@ -10,11 +10,11 @@ services:
       - "30090:8080"                                  # http://<truenas-ip>:30090
     environment:
       TZ: Europe/Copenhagen
-      GITEA_URL: https://git.maidev.dk                # ÄNDERN: deine Gitea-Adresse
+      GITEA_URL: https://git.maidev.dk
       GITEA_TOKEN: hier-token-einfuegen               # ÄNDERN: Gitea-Token mit Leserechten (docs/TRUENAS.md, Schritt 2)
       WEBHOOK_SECRET: hier-langes-geheimnis           # ÄNDERN: beliebiger langer Text, derselbe wie im Gitea-Webhook
       ADMIN_TOKEN: hier-zweites-geheimnis             # ÄNDERN: für /api/status und "jetzt abgleichen"
-      # STORE_REPOS: subpv/juice,subpv/sport,subpv/BrochStore   # optional: nur diese Repos. Leer = alle mit store/store.json
+      # STORE_REPOS: marlo/juice,marlo/sport,marlo/BrochStore   # optional: nur diese Repos. Leer = alle mit store/store.json
       # SYNC_MINUTES: "15"                            # optional: so oft schaut der Store auch ohne Webhook nach
     volumes:
       - /mnt/tank/apps/brochstore:/data               # ÄNDERN "tank" auf deinen Pool; Dataset vorher anlegen
