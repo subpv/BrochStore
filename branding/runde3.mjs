@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const out = new URL('./logo-options/', import.meta.url).pathname;
+const out = new URL('./logo-options/runde3/', import.meta.url).pathname;
 const bird = fs.readFileSync(new URL('./bird.svg', import.meta.url),'utf8').replace(/^<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
 // the original pigeon, unchanged; only moved and scaled
 const B = (x,y,s) => `<g transform="translate(${x} ${y}) scale(${s})">${bird}</g>`;
