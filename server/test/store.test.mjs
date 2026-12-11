@@ -1,0 +1,134 @@
+// End-to-end: a fake Gitea, the real store server, and what a phone or browser would ask.
+// Run: cd server && node --test
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { startFakeGitea } from './fake-gitea.mjs';
+import { readApk } from '../src/apk.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fx = (n) => fs.readFileSync(path.join(here, 'fixtures', n));
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const SECRET = 'hook-secret', ADMIN = 'admin-secret';
+let gitea, proc, base, dataDir;
+
+const repos = {
+  'subpv/juice': {
+    description: 'Musik',
+    releases: [{ tag: 'v0.6.12', body: '- Liedtexte\n- **schneller**', apk: fx('dk.maidev.juice-612.apk') }],
+    files: {
+      'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik', category: 'Musik', color: '#4caf98' }),
+      'store/description.md': 'Alle Lieder vom Server.\n\n- Offline hören',
+      'store/icon.png': PNG,
+      'store/screenshots/02.png': Buffer.concat([PNG, Buffer.from([2])]),
+      'store/screenshots/01.png': Buffer.concat([PNG, Buffer.from([1])]),
+    },
+  },
+  'subpv/sport': { description: 'Training', releases: [{ tag: 'v1.4.5', apk: fx('app.sport.training-1405.apk') }], files: { 'store/store.json': '{"name":"Sport"}' } },
+  'subpv/BrochStore': { releases: [{ tag: 'v0.1.0', apk: fx('dk.maidev.brochstore-100.apk') }], files: { 'store/store.json': '{"name":"BrochStore"}' } },
+  'subpv/notes': { releases: [], files: {} },                                     // no store/ folder: not in the store
+};
+
+const get = (p, opt) => fetch(base + p, opt);
+const json = async (p, opt) => (await get(p, opt)).json();
+const sign = (body) => crypto.createHmac('sha256', SECRET).update(body).digest('hex');
+
+before(async () => {
+  gitea = await startFakeGitea(repos);
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'broch-'));
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  base = `http://127.0.0.1:${port}`;
+  proc = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], {
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, GITEA_URL: gitea.url, GITEA_TOKEN: gitea.token, WEBHOOK_SECRET: SECRET, ADMIN_TOKEN: ADMIN, SYNC_MINUTES: '0' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  proc.stderr.on('data', (d) => process.stderr.write(d));
+  for (let i = 0; i < 100; i++) { try { if ((await get('/api/health')).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 50)); }
+  // the first sync starts by itself at boot; wait for it
+  for (let i = 0; i < 100 && !(await json('/api/catalog')).lastSync; i++) await new Promise((r) => setTimeout(r, 50));
+});
+after(() => { proc?.kill(); gitea?.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+
+test('reads package, version and SDK levels from an APK', () => {
+  assert.deepEqual(readApk(fx('dk.maidev.juice-612.apk')), {
+    packageName: 'dk.maidev.juice', versionCode: 612, versionName: '0.6.12', minSdk: 24, targetSdk: 35, permissions: ['android.permission.INTERNET'],
+  });
+});
+
+test('catalog lists the apps with a store/ folder, sorted, and the store app separately', async () => {
+  const c = await json('/api/catalog');
+  assert.deepEqual(c.apps.map((a) => a.name), ['Juice', 'Sport']);
+  assert.equal(c.store.pkg, 'dk.maidev.brochstore');
+  const j = c.apps[0];
+  assert.equal(j.pkg, 'dk.maidev.juice');
+  assert.equal(j.versionCode, 612);
+  assert.equal(j.summary, 'Deine Musik');
+  assert.equal(j.color, '#4caf98');
+  assert.match(j.icon, /^\/media\/dk\.maidev\.juice\/icon-[0-9a-f]{10}\.png$/);
+  assert.equal(c.apps[1].summary, 'Training');                 // falls back to the repo description
+});
+
+test('details have texts, screenshots in order and release notes', async () => {
+  const d = await json('/api/apps/dk.maidev.juice');
+  assert.equal(d.description, 'Alle Lieder vom Server.\n\n- Offline hören');
+  assert.equal(d.screenshots.length, 2);
+  assert.match(d.screenshots[0], /\/01-/);
+  assert.equal(d.history[0].notes, '- Liedtexte\n- **schneller**');
+  assert.equal((await get(d.screenshots[1])).status, 200);
+  assert.equal((await get('/api/apps/nope')).status, 404);
+});
+
+test('APK download is the exact file, with resumable ranges', async () => {
+  const a = (await json('/api/catalog')).apps[0];
+  const res = await get(a.apk);
+  const buf = Buffer.from(await res.arrayBuffer());
+  assert.equal(res.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.equal(crypto.createHash('sha256').update(buf).digest('hex'), a.sha256);
+  const part = await get(a.apk, { headers: { Range: 'bytes=10-19' } });
+  assert.equal(part.status, 206);
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()), buf.subarray(10, 20));
+});
+
+test('/brochstore.apk leads to the newest store app', async () => {
+  const r = await get('/brochstore.apk', { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), '/apk/dk.maidev.brochstore-100.apk');
+});
+
+test('webhook needs the right signature; a new release shows up right away', async () => {
+  const body = JSON.stringify({ action: 'published', repository: { full_name: 'subpv/juice' } });
+  const bad = await get('/api/hooks/gitea', { method: 'POST', body, headers: { 'X-Gitea-Event': 'release', 'X-Gitea-Signature': 'nope' } });
+  assert.equal(bad.status, 401);
+
+  repos['subpv/juice'].releases.push({ tag: 'v0.6.13', body: 'Neu', apk: fx('dk.maidev.juice-613.apk') });
+  const ok = await get('/api/hooks/gitea', { method: 'POST', body, headers: { 'X-Gitea-Event': 'release', 'X-Gitea-Signature': sign(body) } });
+  assert.equal(ok.status, 202);
+  let j;
+  for (let i = 0; i < 100; i++) { j = (await json('/api/catalog')).apps[0]; if (j.versionCode === 613) break; await new Promise((r) => setTimeout(r, 50)); }
+  assert.equal(j.versionCode, 613);
+  assert.equal(j.versionName, '0.6.13');
+  // a phone that was downloading the old one can still finish
+  assert.equal((await get('/apk/dk.maidev.juice-612.apk')).status, 200);
+  assert.deepEqual((await json('/api/apps/dk.maidev.juice')).history.map((h) => h.tag), ['v0.6.13', 'v0.6.12']);
+});
+
+test('admin endpoints need the token; files outside the folders stay hidden', async () => {
+  assert.equal((await get('/api/sync', { method: 'POST' })).status, 401);
+  const s = await json('/api/sync', { method: 'POST', headers: { Authorization: `Bearer ${ADMIN}` } });
+  assert.equal(s.ok, true);
+  // the data folder (catalog.json) is never served, however the address is written
+  for (const p of ['/media/../catalog.json', '/media/%2e%2e/catalog.json', '/media/..%2fcatalog.json', '/media/x/..%2f..%2fcatalog.json', '/apk/../catalog.json', '/catalog.json']) {
+    assert.doesNotMatch(await (await get(p)).text(), /"lastSync"/, p);
+  }
+});
+
+test('the web page and its files are served', async () => {
+  assert.match(await (await get('/')).text(), /<title>BrochStore<\/title>/);
+  assert.match(await (await get('/app/dk.maidev.juice')).text(), /app\.js/);         // page addresses → index.html
+  assert.equal((await get('/app.js')).headers.get('content-type'), 'text/javascript; charset=utf-8');
+});

@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// Version from the release tag: ./gradlew assembleRelease -PversionName=1.2.3  →  versionCode 10203
+def vName = (project.findProperty('versionName') ?: '0.1.0').toString().replaceFirst(/^v/, '')
+def vParts = (vName.split(/[.-]/) + ['0', '0', '0']).take(3).collect { it.isInteger() ? it.toInteger() : 0 }
+def vCode = vParts[0] * 10000 + vParts[1] * 100 + vParts[2]
+def storeUrl = (project.findProperty('storeUrl') ?: 'https://store.maidev.dk').toString()
+
+android {
+    namespace 'dk.maidev.brochstore'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'dk.maidev.brochstore'
+        minSdk 26
+        targetSdk 35
+        versionCode vCode
+        versionName vName
+        buildConfigField 'String', 'STORE_URL', "\"${storeUrl}\""
+    }
+
+    // The release key comes from the CI secrets (never commit it). Without it the build is signed with the debug key.
+    signingConfigs {
+        release {
+            def ks = System.getenv('BROCH_KEYSTORE_FILE')
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv('BROCH_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BROCH_KEY_ALIAS') ?: 'brochstore'
+                keyPassword System.getenv('BROCH_KEY_PASSWORD') ?: System.getenv('BROCH_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('BROCH_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.10.0'
+}

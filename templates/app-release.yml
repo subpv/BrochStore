@@ -1,0 +1,47 @@
+# Vorlage für deine App-Repos (Juice, Sport, …): als .gitea/workflows/store-release.yml ins App-Repo kopieren.
+# Ein Tag wie v1.2.3 baut die signierte APK und hängt sie an das Gitea-Release. BrochStore bekommt
+# per Webhook Bescheid und verteilt sie; die Handys aktualisieren von allein.
+#
+# Anpassen (mit ÄNDERN markiert): Ordner der App, Namen der Umgebungsvariablen für Version und Schlüssel
+# so, wie sie im build.gradle der App stehen. Unten ist es für Juice ausgefüllt.
+#
+# Secrets im App-Repo: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (DERSELBE Schlüssel wie bisher!),
+# RELEASE_TOKEN (Gitea-Token mit Schreibrecht auf das Repo).
+name: store-release
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_DIR: app                      # ÄNDERN: Ordner mit package.json (Sport: apps/android)
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - name: Web-Teil bauen
+        run: cd "$APP_DIR" && npm ci && npm run build && npx cap sync android
+      - name: Signierte APK bauen
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          v="${GITHUB_REF_NAME#v}"; IFS=. read -r a b c <<< "${v%%-*}"
+          # versionCode muss bei jedem Release größer werden: 1.2.3 → 10203
+          export APP_VERSION_NAME="$v" APP_VERSION_CODE=$(( a*10000 + b*100 + ${c:-0} ))   # ÄNDERN: Namen wie im build.gradle (Sport: VERSION_NAME/VERSION_CODE)
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"                         # ÄNDERN: Sport: SPORT_KEYSTORE …
+          cd "$APP_DIR/android" && ./gradlew assembleRelease --no-daemon
+      - name: Ans Gitea-Release hängen
+        env:
+          GITEA_API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          command -v jq >/dev/null || (apt-get update -qq && apt-get install -y -qq jq)
+          curl -sfL -o release.sh https://git.maidev.dk/subpv/BrochStore/raw/branch/main/scripts/gitea-release.sh   # ÄNDERN: deine Gitea-Adresse
+          bash release.sh "$GITHUB_REF_NAME" "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" "${{ github.event.repository.name }}-${GITHUB_REF_NAME#v}.apk"

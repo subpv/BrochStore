@@ -1,0 +1,5 @@
+**
+!server/package.json
+!server/server.mjs
+!server/src/**
+!server/web/**
