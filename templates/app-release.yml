@@ -2,11 +2,11 @@
 # Ein Tag wie v1.2.3 baut die signierte APK und hängt sie an das Gitea-Release. BrochStore bekommt
 # per Webhook Bescheid und verteilt sie; die Handys aktualisieren von allein.
 #
-# Anpassen (mit ÄNDERN markiert): Ordner der App, Namen der Umgebungsvariablen für Version und Schlüssel
-# so, wie sie im build.gradle der App stehen. Unten ist es für Juice ausgefüllt.
+# Anpassen (mit ÄNDERN markiert): Ordner der App und die Namen der Umgebungsvariablen für Version und
+# Schlüssel, so wie sie im build.gradle der App stehen. Unten ist es für Juice ausgefüllt.
 #
 # Secrets im App-Repo: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (DERSELBE Schlüssel wie bisher!),
-# RELEASE_TOKEN (Gitea-Token mit Schreibrecht auf das Repo).
+# RELEASE_TOKEN (Gitea-Token: repository Read and Write; liest auch die Hilfsskripte aus marlo/BrochStore).
 name: store-release
 on:
   push:
@@ -15,33 +15,40 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    container: node:22-bookworm
     env:
       APP_DIR: app                      # ÄNDERN: Ordner mit package.json (Sport: apps/android)
+      BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
     steps:
-      - uses: actions/checkout@v4
+      - uses: https://gitea.com/actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
-      - uses: android-actions/setup-android@v3
+      - name: Java, Android-SDK, Hilfsskripte
+        env:
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless unzip jq > /dev/null
+          for s in setup-android-sdk.sh gitea-release.sh; do
+            curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/$s" "$BROCH/$s"
+          done
+          bash "$RUNNER_TEMP/setup-android-sdk.sh"
       - name: Web-Teil bauen
         run: cd "$APP_DIR" && npm ci && npm run build && npx cap sync android
       - name: Signierte APK bauen
         env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TAG: ${{ gitea.ref_name }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
-          v="${GITHUB_REF_NAME#v}"; IFS=. read -r a b c <<< "${v%%-*}"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          v="${TAG#v}"; IFS=. read -r a b c <<< "${v%%-*}"
           # versionCode muss bei jedem Release größer werden: 1.2.3 → 10203
           export APP_VERSION_NAME="$v" APP_VERSION_CODE=$(( a*10000 + b*100 + ${c:-0} ))   # ÄNDERN: Namen wie im build.gradle (Sport: VERSION_NAME/VERSION_CODE)
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"                         # ÄNDERN: Sport: SPORT_KEYSTORE …
           cd "$APP_DIR/android" && ./gradlew assembleRelease --no-daemon
       - name: Ans Gitea-Release hängen
         env:
-          GITEA_API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
           GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-        run: |
-          command -v jq >/dev/null || (apt-get update -qq && apt-get install -y -qq jq)
-          curl -sfL -H "Authorization: token $GITEA_TOKEN" -o release.sh https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts/gitea-release.sh
-          bash release.sh "$GITHUB_REF_NAME" "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" "${{ github.event.repository.name }}-${GITHUB_REF_NAME#v}.apk"
+          TAG: ${{ gitea.ref_name }}
+          NAME: ${{ gitea.event.repository.name }}
+        run: bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" "$NAME-${TAG#v}.apk"
