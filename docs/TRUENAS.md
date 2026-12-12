@@ -32,7 +32,7 @@ Den Token kopieren, das ist `GITEA_TOKEN`.
    - `GITEA_TOKEN`: der Token aus Schritt 2
    - `WEBHOOK_SECRET` und `ADMIN_TOKEN`: zwei lange, zufällige Texte (z. B. aus einem Passwortmanager)
    - der Pfad `/mnt/tank/apps/brochstore`: dein Dataset aus Schritt 1
-3. Speichern. Prüfen: `http://<truenas-ip>:30090` zeigt den Store.
+3. Speichern. Prüfen: `http://<truenas-ip>:30092` zeigt den Store.
 
 > Das Image baut Gitea Actions beim ersten Release von BrochStore (Schritt 6). Vorher kann TrueNAS es nicht laden.
 > Sagt TrueNAS beim Laden „unauthorized“: In Gitea beim Paket `brochstore` die Sichtbarkeit auf öffentlich stellen,
@@ -41,7 +41,7 @@ Den Token kopieren, das ist `GITEA_TOKEN`.
 ## 4. store.maidev.dk (Cloudflare-Tunnel, wie bei Juice)
 
 Zero Trust → Networks → Tunnels → dein Tunnel → *Public hostname*:
-`store.maidev.dk` → Service `HTTP` → `<nas-ip>:30090`.
+`store.maidev.dk` → Service `HTTP` → `<nas-ip>:30092`.
 
 Kein Cloudflare Access davor: Die Handys müssen den Store ohne Anmeldung erreichen.
 

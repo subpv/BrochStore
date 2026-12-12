@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     user: "568:568"                                   # TrueNAS-Benutzer "apps"; ihm muss der Datenordner gehören
     ports:
-      - "30090:8080"                                  # http://<truenas-ip>:30090
+      - "30092:8080"                                  # http://<truenas-ip>:30092
     environment:
       TZ: Europe/Copenhagen
       GITEA_URL: https://git.maidev.dk
