@@ -202,7 +202,7 @@ function home() {
     }
   }
   html += `<div class="sec"><h2>Apps</h2><span class="muted small">${c.apps.length}</span></div>`;
-  html += c.apps.length ? `<div class="apps">${c.apps.map(row).join('')}</div>` : '<div class="empty">Noch keine Apps im Store.</div>';
+  html += c.apps.length ? `<div class="apps">${c.apps.map((a) => (a.shots?.length ? showcase(a) : row(a))).join('')}</div>` : '<div class="empty">Noch keine Apps im Store.</div>';
   view.innerHTML = html;
 }
 
@@ -213,6 +213,13 @@ function row(a) {
 
 /** Play Protect asks to upload every new version of an app Google has not seen; this one switch stops it. */
 const PLAY_PROTECT = `Im <b>Play Store</b> oben rechts aufs <b>Profilbild</b> → <b>Play Protect</b> → <b>Zahnrad</b>. Dort <b>„Erkennung schädlicher Apps verbessern“</b> ausschalten <span class="muted">(englisch: „Improve harmful app detection“)</span>. Den Schalter darüber, „Apps mit Play Protect scannen“, <b>an</b> lassen.`;
+
+/** An app with pictures: name, button and a strip of screenshots. Pictures say more than a summary. */
+function showcase(a) {
+  return `<div class="showcase" data-go="/app/${esc(a.pkg)}">
+    <div class="app">${icon(a)}<div class="meta"><div class="name">${esc(a.name)}</div><div class="sum">${esc(a.category || '')}</div></div>${button(a)}</div>
+    <div class="strip">${a.shots.map((s) => `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div></div>`;
+}
 
 function getTheApp(c) {
   if (!isAndroid) {
@@ -248,17 +255,16 @@ async function appPage(pkg) {
       ${have ? `<div class="muted small">Installiert: ${esc(have.name)}</div>` : ''}</div></div>
     ${button(a, true)}
     ${!inApp && isAndroid && S.catalog.store ? '<p class="muted small" style="text-align:center;margin-top:8px">Tipp: Mit der BrochStore-App kommen Updates von allein.</p>' : ''}
-    <div class="facts"><div><b>${esc(a.versionName)}</b><span>Version</span></div><div><b>${mb(a.size)}</b><span>Größe</span></div><div><b>${new Date(a.updatedAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</b><span>Aktualisiert</span></div></div>
     ${a.screenshots?.length ? `<div class="shots">${a.screenshots.map((s, i) => `<img src="${esc(s)}" alt="Bild ${i + 1}" data-shot="${i}" loading="lazy">`).join('')}</div>` : ''}
-    ${a.summary || a.description ? `<div class="sec"><h2>Über diese App</h2></div><div class="text">${a.summary ? `<p><b>${esc(a.summary)}</b></p>` : ''}${md(a.description)}</div>` : ''}
-    ${latest ? `<div class="sec"><h2>Was ist neu</h2></div><div class="card">${a.history.slice(0, 3).map((r) => `<div class="release"><b>${esc(r.name)}</b> <span class="when">· ${day(r.date)}</span><div class="text">${md(r.notes) || '<p class="muted">Kleine Verbesserungen.</p>'}</div></div>`).join('')}</div>` : ''}
-    <div class="sec"><h2>Infos</h2></div>
-    <div class="card"><dl class="info" style="margin:0">
+    ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
+    ${latest ? `<div class="card new"><b>Neu in ${esc(a.versionName)}</b> <span class="when">· ${day(latest.date)}</span><div class="text">${md(latest.notes) || '<p class="muted">Kleine Verbesserungen.</p>'}</div></div>` : ''}
+    ${a.description ? `<details class="more"><summary>Mehr über die App</summary><div class="text">${md(a.description)}</div></details>` : ''}
+    <details class="more"><summary>Infos</summary><dl class="info">
       <dt>Version</dt><dd>${esc(a.versionName)}</dd>
       <dt>Größe</dt><dd>${mb(a.size)}</dd>
       <dt>Aktualisiert</dt><dd>${day(a.updatedAt)}</dd>
       <dt>Braucht</dt><dd>${androidName(a.minSdk)} oder neuer</dd>
-    </dl></div>
+    </dl></details>
     ${inApp && have ? `<div style="text-align:center"><button class="linkbtn" data-act="uninstall" data-pkg="${esc(pkg)}">Deinstallieren</button></div>` : ''}`;
 }
 

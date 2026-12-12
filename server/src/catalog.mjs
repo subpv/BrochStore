@@ -183,6 +183,7 @@ export class Catalog {
       pkg: a.pkg, name: a.name, summary: a.summary, category: a.category, color: a.color, icon: a.icon,
       versionCode: a.version.code, versionName: a.version.name, minSdk: a.version.minSdk,
       size: a.version.size, sha256: a.version.sha256, apk: `/apk/${a.version.file}`, updatedAt: a.updatedAt,
+      shots: (a.screenshots ?? []).slice(0, 3),   // the start page shows a few pictures of every app
     };
   }
 

@@ -119,3 +119,20 @@ button { font: inherit; color: inherit; }
 .skeleton { height: 76px; border-radius: 16px; background: linear-gradient(90deg, var(--card), var(--card2), var(--card)); background-size: 200% 100%; animation: sk 1.2s infinite linear; margin-bottom: 6px; }
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* start page: apps with pictures */
+.showcase { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 6px 12px; margin-bottom: 12px; cursor: pointer; }
+.showcase .app:active { background: transparent; }
+.showcase .strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 8px 0; scrollbar-width: none; }
+.showcase .strip::-webkit-scrollbar { display: none; }
+.showcase .strip img { height: 230px; aspect-ratio: 9 / 19.5; flex: none; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+/* detail page: short text, the rest folded */
+.lead { font-size: 1.02rem; margin: 4px 0 14px; }
+.card.new .when { color: var(--muted); font-size: .85rem; }
+.card.new .text { margin-top: 4px; }
+details.more { border-top: 1px solid var(--line); padding: 12px 2px; }
+details.more summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::after { content: '▾'; color: var(--muted); }
+details.more[open] summary::after { content: '▴'; }
+details.more > .text, details.more > .info { margin: 10px 0 0; }
