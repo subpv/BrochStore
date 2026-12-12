@@ -29,10 +29,14 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0D1016);
-        setContentView(web);
+        // A WebView ignores its own padding, so the frame around it keeps the page clear of the bars.
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(0xFF0D1016);
+        frame.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
 
         // Android 15 draws apps under the status and navigation bar: keep the page out from under them.
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
+        frame.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets b = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 v.setPadding(b.left, b.top, b.right, b.bottom);

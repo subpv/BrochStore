@@ -76,6 +76,7 @@ function readPhone() {
   try {
     S.info = JSON.parse(N.info());
     const pkgs = (S.catalog?.apps ?? []).map((a) => a.pkg);
+    if (S.catalog?.store) pkgs.push(S.catalog.store.pkg);
     S.installed = JSON.parse(N.installed(JSON.stringify(pkgs)));
   } catch (e) { console.error(e); }
 }
@@ -133,6 +134,9 @@ function autoUpdateNow() {
     const have = S.installed[a.pkg];
     if (have?.mine && have.code < a.versionCode && !S.busy[a.pkg]) install(a.pkg);
   }
+  // The store updates itself last, once nothing else is installing: Android closes it for that.
+  const st = S.catalog.store;
+  if (st && S.info.versionCode < st.versionCode && !Object.keys(S.busy).length) install(st.pkg);
 }
 
 // events from the Android app
