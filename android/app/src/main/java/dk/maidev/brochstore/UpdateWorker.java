@@ -68,7 +68,9 @@ public class UpdateWorker extends Worker {
                 String key = "told:" + pkg;
                 if (Store.prefs(c).getLong(key, 0) < want) {
                     Store.prefs(c).edit().putLong(key, want).apply();
-                    InstallReceiver.notify(c, pkg, "Update für " + name, "Tippe hier und dann auf „Aktualisieren“. Danach geht es von allein.", InstallReceiver.openStore(c, pkg));
+                    InstallReceiver.notify(c, pkg, Store.t(c, "Update für ", "Update for ") + name,
+                            Store.t(c, "Tippe hier und dann auf „Aktualisieren“. Danach geht es von allein.", "Tap here, then on “Update”. After that it happens by itself."),
+                            InstallReceiver.openStore(c, pkg));
                 }
             }
         }

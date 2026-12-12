@@ -159,3 +159,8 @@ details.more > .text, details.more > .info { margin: 10px 0 0; }
 .review { padding: 12px 2px; border-top: 1px solid var(--line); }
 .review .who { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .review p { margin: 4px 0 0; white-space: pre-line; color: #d4d9e1; }
+/* language switch */
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; font-size: .9rem; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.foot { display: flex; justify-content: center; margin: 28px 0 8px; }

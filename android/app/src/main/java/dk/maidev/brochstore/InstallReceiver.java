@@ -26,7 +26,7 @@ public class InstallReceiver extends BroadcastReceiver {
             Intent confirm = Build.VERSION.SDK_INT >= 33
                     ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
                     : intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm == null) { done(ctx, intent, pkg); Installer.emit("failed", pkg, "message", "Android hat abgelehnt."); return; }
+            if (confirm == null) { done(ctx, intent, pkg); Installer.emit("failed", pkg, "message", Store.t(ctx, "Android hat abgelehnt.", "Android refused.")); return; }
             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (MainActivity.visible) {
                 ctx.startActivity(confirm);
@@ -34,7 +34,7 @@ public class InstallReceiver extends BroadcastReceiver {
                 // in the background we may not open a window: one notification, one tap
                 done(ctx, intent, pkg);
                 PendingIntent tap = PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                notify(ctx, pkg, "Update für " + name, "Tippe hier, um es zu installieren.", tap);
+                notify(ctx, pkg, Store.t(ctx, "Update für ", "Update for ") + name, Store.t(ctx, "Tippe hier, um es zu installieren.", "Tap here to install it."), tap);
             }
             return;
         }
@@ -44,22 +44,23 @@ public class InstallReceiver extends BroadcastReceiver {
             ctx.getSystemService(NotificationManager.class).cancel(pkg.hashCode());
             Installer.emit("done", pkg);
         } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
-            Installer.emit("failed", pkg, "message", "abgebrochen");
+            Installer.emit("failed", pkg, "aborted", true);
         } else {
             String msg;
             switch (status) {
                 case PackageInstaller.STATUS_FAILURE_CONFLICT:
                 case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:
-                    msg = name + " passt nicht zur installierten Version. Deinstalliere die alte einmal, dann geht es.";
+                    msg = name + Store.t(ctx, " passt nicht zur installierten Version. Deinstalliere die alte einmal, dann geht es.",
+                            " doesn't match the installed version. Uninstall the old one once, then it works.");
                     break;
-                case PackageInstaller.STATUS_FAILURE_STORAGE: msg = "Zu wenig Speicher auf dem Handy."; break;
-                case PackageInstaller.STATUS_FAILURE_BLOCKED: msg = "Das Handy hat die Installation blockiert."; break;
+                case PackageInstaller.STATUS_FAILURE_STORAGE: msg = Store.t(ctx, "Zu wenig Speicher auf dem Handy.", "Not enough storage on the phone."); break;
+                case PackageInstaller.STATUS_FAILURE_BLOCKED: msg = Store.t(ctx, "Das Handy hat die Installation blockiert.", "The phone blocked the installation."); break;
                 default:
                     String m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                    msg = "Installation hat nicht geklappt" + (m != null ? " (" + m + ")" : "") + ".";
+                    msg = Store.t(ctx, "Installation hat nicht geklappt", "Installation failed") + (m != null ? " (" + m + ")" : "") + ".";
             }
             Installer.emit("failed", pkg, "message", msg);
-            if (intent.getBooleanExtra("background", false)) notify(ctx, pkg, name + " wurde nicht aktualisiert", msg, openStore(ctx, pkg));
+            if (intent.getBooleanExtra("background", false)) notify(ctx, pkg, name + Store.t(ctx, " wurde nicht aktualisiert", " was not updated"), msg, openStore(ctx, pkg));
         }
     }
 

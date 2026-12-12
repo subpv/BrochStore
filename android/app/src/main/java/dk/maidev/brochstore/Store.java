@@ -24,6 +24,18 @@ final class Store {
     static boolean autoUpdate(Context c) { return prefs(c).getBoolean("autoUpdate", true); }
     static void setAutoUpdate(Context c, boolean on) { prefs(c).edit().putBoolean("autoUpdate", on).apply(); }
 
+    /** "de" or "en": the choice in the store's settings, else the phone's first language (German → de, else en). */
+    static String lang(Context c) {
+        String l = prefs(c).getString("lang", "");
+        if (l.isEmpty()) l = android.os.LocaleList.getDefault().get(0).getLanguage();
+        return "de".equals(l) ? "de" : "en";
+    }
+    static void setLang(Context c, String l) {
+        prefs(c).edit().putString("lang", "de".equals(l) || "en".equals(l) ? l : "").apply();
+    }
+    /** The text in the user's language. */
+    static String t(Context c, String de, String en) { return "de".equals(lang(c)) ? de : en; }
+
     /** Installed version code, or -1 when the app is not installed. */
     static long installedCode(Context c, String pkg) {
         try {

@@ -26,6 +26,9 @@ store/
 - `summary`: ein Satz, steht in der Liste unter dem Namen.
 - `color`: Farbe hinter dem Anfangsbuchstaben, falls es kein Icon gibt.
 - `"hidden": true` versteckt die App in der Liste (z. B. noch nicht fertig).
+- Englisch (optional): Der Store zeigt sich auf Deutsch oder Englisch, je nach Handy oder Wahl in den Einstellungen.
+  Für englische Texte in `store.json` ergänzen: `"en": { "summary": "…", "category": "…" }` (auch `"name"` möglich)
+  und eine `description.en.md` anlegen. Fehlt etwas davon, erscheint der deutsche Text.
 
 `description.md` darf **fett**, Listen mit `- ` und Überschriften mit `### ` haben.
 

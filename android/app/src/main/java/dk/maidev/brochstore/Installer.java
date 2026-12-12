@@ -57,7 +57,7 @@ final class Installer {
         Context app = ctx.getApplicationContext();
         pool.execute(() -> {
             try { run(app, pkg, url, sha256, name, false); }
-            catch (Exception e) { running.remove(pkg); emit("failed", pkg, "message", friendly(e)); }
+            catch (Exception e) { running.remove(pkg); emit("failed", pkg, "message", friendly(app, e)); }
         });
     }
 
@@ -74,7 +74,7 @@ final class Installer {
         dir.mkdirs();
         File apk = new File(dir, pkg + ".apk");
         download(url, apk, pkg);
-        if (!sha256.equalsIgnoreCase(sha256(apk))) { apk.delete(); throw new Exception("Die Datei kam kaputt an. Bitte nochmal versuchen."); }
+        if (!sha256.equalsIgnoreCase(sha256(apk))) { apk.delete(); throw new Exception(Store.t(ctx, "Die Datei kam kaputt an. Bitte nochmal versuchen.", "The file arrived damaged. Please try again.")); }
         emit("installing", pkg);
         commit(ctx, pkg, apk, name, background);
     }
@@ -84,7 +84,7 @@ final class Installer {
         con.setConnectTimeout(15000);
         con.setReadTimeout(30000);
         try {
-            if (con.getResponseCode() != 200) throw new Exception("Server antwortet " + con.getResponseCode());
+            if (con.getResponseCode() != 200) throw new java.io.IOException("HTTP " + con.getResponseCode());
             long total = con.getContentLengthLong(), got = 0;
             int last = -1;
             try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(to)) {
@@ -149,9 +149,11 @@ final class Installer {
         }
     }
 
-    static String friendly(Exception e) {
+    static String friendly(Context c, Exception e) {
         String m = e.getMessage();
-        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException) return "Keine Verbindung zum Store.";
-        return m == null || m.isEmpty() ? "Hat nicht geklappt. Bitte nochmal versuchen." : m;
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException)
+            return Store.t(c, "Keine Verbindung zum Store. Bitte nochmal versuchen.", "No connection to the store. Please try again.");
+        if (m != null && m.startsWith("HTTP ")) return Store.t(c, "Der Store antwortet gerade nicht (", "The store is not answering right now (") + m + ").";
+        return m == null || m.isEmpty() ? Store.t(c, "Hat nicht geklappt. Bitte nochmal versuchen.", "That didn't work. Please try again.") : m;
     }
 }

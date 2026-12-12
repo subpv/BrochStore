@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) v.loadUrl("file:///android_asset/offline.html");
+                if (r.isForMainFrame()) v.loadUrl("file:///android_asset/offline.html?lang=" + Store.lang(MainActivity.this));
             }
         });
         Installer.listener = e -> web.evaluateJavascript("window.brochEvent&&window.brochEvent(" + e + ")", null);

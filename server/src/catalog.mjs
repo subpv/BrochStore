@@ -8,6 +8,15 @@ import { readApk } from './apk.mjs';
 
 const IMG = /\.(png|jpe?g|webp|svg)$/i;
 
+/** English texts of an app, if its store/ folder has any; the page falls back to the German ones. */
+function english(meta) {
+  const e = meta.en && typeof meta.en === 'object' ? meta.en : {};
+  const out = {};
+  for (const k of ['name', 'summary', 'category']) if (typeof e[k] === 'string' && e[k].trim()) out[k] = e[k].trim();
+  if (meta.descriptionEn) out.description = meta.descriptionEn;
+  return Object.keys(out).length ? out : undefined;
+}
+
 export class Catalog {
   constructor(cfg) {
     this.cfg = cfg;
@@ -121,6 +130,7 @@ export class Catalog {
       category: meta.category || '',
       color: /^#[0-9a-f]{6}$/i.test(meta.color ?? '') ? meta.color : '#F76707',
       hidden: !!meta.hidden,
+      en: english(meta),
       icon: meta.icon, screenshots: meta.screenshots,
       version, history,
       // the version before stays downloadable a while, so a phone that is downloading right now can finish
@@ -142,6 +152,9 @@ export class Catalog {
     }
     const desc = list.find((f) => /^description(\.de)?\.md$/i.test(f.name));
     if (desc) meta.description = (await raw(desc.path)).toString('utf8').trim();
+    // optional English texts: store.json "en": { name, summary, category } and description.en.md
+    const descEn = list.find((f) => /^description\.en\.md$/i.test(f.name));
+    if (descEn) meta.descriptionEn = (await raw(descEn.path)).toString('utf8').trim();
     const pkgDir = pkg.replace(/[^\w.-]/g, '_');
     const keepMedia = async (f) => {
       const buf = await raw(f.path);
@@ -184,6 +197,7 @@ export class Catalog {
       versionCode: a.version.code, versionName: a.version.name, minSdk: a.version.minSdk,
       size: a.version.size, sha256: a.version.sha256, apk: `/apk/${a.version.file}`, updatedAt: a.updatedAt,
       shots: (a.screenshots ?? []).slice(0, 3),   // the start page shows a few pictures of every app
+      en: a.en ? { name: a.en.name, summary: a.en.summary, category: a.en.category } : undefined,
     };
   }
 
@@ -200,6 +214,8 @@ export class Catalog {
   details(pkg) {
     const a = this.state.apps[pkg];
     if (!a) return null;
-    return { ...this.#brief(a), description: a.description, screenshots: a.screenshots, history: a.history, targetSdk: a.version.targetSdk, permissions: a.version.permissions ?? [] };
+    const b = this.#brief(a);
+    if (b.en && a.en.description) b.en.description = a.en.description;
+    return { ...b, description: a.description, screenshots: a.screenshots, history: a.history, targetSdk: a.version.targetSdk, permissions: a.version.permissions ?? [] };
   }
 }

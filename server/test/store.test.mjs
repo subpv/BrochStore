@@ -22,8 +22,9 @@ const repos = {
     description: 'Musik',
     releases: [{ tag: 'v0.6.12', body: '- Liedtexte\n- **schneller**', apk: fx('dk.maidev.juice-612.apk') }],
     files: {
-      'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik', category: 'Musik', color: '#4caf98' }),
+      'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik', category: 'Musik', color: '#4caf98', en: { summary: 'Your music', category: 'Music' } }),
       'store/description.md': 'Alle Lieder vom Server.\n\n- Offline hören',
+      'store/description.en.md': 'All songs from the server.',
       'store/icon.png': PNG,
       'store/screenshots/02.png': Buffer.concat([PNG, Buffer.from([2])]),
       'store/screenshots/01.png': Buffer.concat([PNG, Buffer.from([1])]),
@@ -181,4 +182,15 @@ test('ratings: one per device, changeable, average in the catalog, admin can rem
 
   assert.equal((await get('/api/apps/dk.maidev.brochstore/reviews')).status, 404);       // the store itself is not rated
   assert.equal((await get('/api/apps/no.such.app/reviews')).status, 404);
+});
+
+test('optional English texts from store/ are passed along; German stays the default', async () => {
+  const c = await json('/api/catalog');
+  const juice = c.apps.find((a) => a.pkg === 'dk.maidev.juice');
+  assert.equal(juice.summary, 'Deine Musik');
+  assert.deepEqual(juice.en, { summary: 'Your music', category: 'Music' });
+  assert.equal(c.apps.find((a) => a.pkg === 'app.sport.training').en, undefined);
+  const d = await json('/api/apps/dk.maidev.juice');
+  assert.equal(d.en.description, 'All songs from the server.');
+  assert.equal(d.description, 'Alle Lieder vom Server.\n\n- Offline hören');
 });

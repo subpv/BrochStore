@@ -95,6 +95,14 @@ final class Bridge {
         try { a.startActivity(i); } catch (Exception ignored) { }
     }
 
+    /** "de", "en" or "" (follow the phone). Native texts (notifications) follow the same choice. */
+    @JavascriptInterface
+    public void setLanguage(String lang) {
+        if (!trusted()) return;
+        Store.setLang(a, lang);
+        App.channel(a);
+    }
+
     @JavascriptInterface
     public void setAutoUpdate(boolean on) {
         if (!trusted()) return;
