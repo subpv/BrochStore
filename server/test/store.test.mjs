@@ -132,3 +132,15 @@ test('the web page and its files are served', async () => {
   assert.match(await (await get('/app/dk.maidev.juice')).text(), /app\.js/);         // page addresses → index.html
   assert.equal((await get('/app.js')).headers.get('content-type'), 'text/javascript; charset=utf-8');
 });
+
+test('page files carry a content fingerprint, so a proxy cache can never serve an old page', async () => {
+  const html = await (await get('/')).text();
+  for (const name of ['app.js', 'app.css', 'qr.js']) {
+    const m = html.match(new RegExp(`"/${name.replace('.', '\\.')}\\?v=([0-9a-f]{10})"`));
+    assert.ok(m, name);
+    const r = await get(`/${name}?v=${m[1]}`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('cache-control'), /immutable/);
+  }
+  assert.equal((await get('/index.html')).headers.get('cache-control'), 'no-cache');
+});

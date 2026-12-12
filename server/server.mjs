@@ -37,6 +37,26 @@ function send(res, status, body, headers = {}) {
 }
 
 /** Sends a file; supports Range so big downloads can continue after a dropped connection. */
+/**
+ * index.html with a content fingerprint on app.js, app.css and qr.js. Cloudflare keeps .js/.css for hours
+ * whatever the server says; a new address per version makes phones load the new page right away.
+ */
+let indexCache = null;
+function indexHtml() {
+  if (indexCache) return indexCache;
+  const html = fs.readFileSync(path.join(cfg.webDir, 'index.html'), 'utf8').replace(/(href|src)="\/(app\.js|app\.css|qr\.js)"/g, (all, attr, name) => {
+    const hash = crypto.createHash('sha1').update(fs.readFileSync(path.join(cfg.webDir, name))).digest('hex').slice(0, 10);
+    return `${attr}="/${name}?v=${hash}"`;
+  });
+  return (indexCache = Buffer.from(html));
+}
+
+function sendIndex(req, res) {
+  const body = indexHtml();
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': body.length });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 function sendFile(req, res, file, headers = {}) {
   let st;
   try { st = fs.statSync(file); if (!st.isFile()) throw 0; } catch { return send(res, 404, 'not found'); }
@@ -128,9 +148,11 @@ async function handle(req, res) {
 
   // --- the web page (also what the Android app shows) ---
   const file = path.join(cfg.webDir, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
-  if (p !== '/' && file.startsWith(cfg.webDir + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile())
-    return sendFile(req, res, file, { 'Cache-Control': /\/(icons|fonts)\//.test(p) ? 'public, max-age=86400' : 'no-cache' });
-  return sendFile(req, res, path.join(cfg.webDir, 'index.html'), { 'Cache-Control': 'no-cache' }); // /app/<pkg> etc.
+  if (p !== '/' && p !== '/index.html' && file.startsWith(cfg.webDir + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    const cache = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\/(icons|fonts)\//.test(p) ? 'public, max-age=86400' : 'no-cache';
+    return sendFile(req, res, file, { 'Cache-Control': cache });
+  }
+  return sendIndex(req, res); // /, /app/<pkg>, /einstellungen …
 }
 
 const server = http.createServer((req, res) => {
