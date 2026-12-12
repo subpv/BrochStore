@@ -5,6 +5,8 @@
 const N = window.BrochNative || null;               // the Android app's bridge (null in a browser)
 const inApp = !!N;
 const isAndroid = /Android/i.test(navigator.userAgent);
+// In the app the native frame already keeps the page clear of the status and navigation bar.
+if (inApp) document.documentElement.classList.add('in-app');
 const view = document.getElementById('view');
 const S = {
   catalog: null,       // { store, apps, lastSync }
