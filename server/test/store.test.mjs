@@ -22,7 +22,7 @@ const repos = {
     description: 'Musik',
     releases: [{ tag: 'v0.6.12', body: '- Liedtexte\n- **schneller**', apk: fx('dk.maidev.juice-612.apk') }],
     files: {
-      'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik', category: 'Musik', color: '#4caf98', en: { summary: 'Your music', category: 'Music' } }),
+      'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik', category: 'Musik', color: '#4caf98', web: 'https://juice.example.org/', en: { summary: 'Your music', category: 'Music' } }),
       'store/description.md': 'Alle Lieder vom Server.\n\n- Offline hören',
       'store/description.en.md': 'All songs from the server.',
       'store/icon.png': PNG,
@@ -30,7 +30,7 @@ const repos = {
       'store/screenshots/01.png': Buffer.concat([PNG, Buffer.from([1])]),
     },
   },
-  'subpv/sport': { description: 'Training', releases: [{ tag: 'v1.4.5', apk: fx('app.sport.training-1405.apk') }], files: { 'store/store.json': '{"name":"Sport"}' } },
+  'subpv/sport': { description: 'Training', releases: [{ tag: 'v1.4.5', apk: fx('app.sport.training-1405.apk') }], files: { 'store/store.json': '{"name":"Sport","web":"http://sport.example.org"}' } },
   'subpv/BrochStore': { releases: [{ tag: 'v0.1.0', apk: fx('dk.maidev.brochstore-100.apk') }], files: { 'store/store.json': '{"name":"BrochStore"}' } },
   'subpv/notes': { releases: [], files: {} },                                     // no store/ folder: not in the store
 };
@@ -193,4 +193,11 @@ test('optional English texts from store/ are passed along; German stays the defa
   const d = await json('/api/apps/dk.maidev.juice');
   assert.equal(d.en.description, 'All songs from the server.');
   assert.equal(d.description, 'Alle Lieder vom Server.\n\n- Offline hören');
+});
+
+test('iPhones get the web version: only https addresses are passed on', async () => {
+  const c = await json('/api/catalog');
+  assert.equal(c.apps.find((a) => a.pkg === 'dk.maidev.juice').web, 'https://juice.example.org/');
+  assert.equal(c.apps.find((a) => a.pkg === 'app.sport.training').web, null);   // plain http is not offered
+  assert.equal((await json('/api/apps/dk.maidev.juice')).web, 'https://juice.example.org/');
 });

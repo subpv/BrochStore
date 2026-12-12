@@ -29,6 +29,10 @@ store/
 - Englisch (optional): Der Store zeigt sich auf Deutsch oder Englisch, je nach Handy oder Wahl in den Einstellungen.
   Für englische Texte in `store.json` ergänzen: `"en": { "summary": "…", "category": "…" }` (auch `"name"` möglich)
   und eine `description.en.md` anlegen. Fehlt etwas davon, erscheint der deutsche Text.
+- `"web": "https://juice.maidev.dk"` (optional): die Adresse der Web-Version der App. iPhones bekommen dann statt der APK
+  eine Anleitung, wie die App als Icon auf den Home-Bildschirm kommt. Nur `https://`. Ohne `web` steht auf dem iPhone „Nur Android“.
+  Damit das Icon schön aussieht und die App ohne Safari-Leisten startet, braucht die Web-Version ein Web-App-Manifest
+  (`display: standalone`), ein `apple-touch-icon` (180×180 PNG) und `<meta name="apple-mobile-web-app-title">`.
 
 `description.md` darf **fett**, Listen mit `- ` und Überschriften mit `### ` haben.
 

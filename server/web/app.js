@@ -5,6 +5,10 @@
 const N = window.BrochNative || null;               // the Android app's bridge (null in a browser)
 const inApp = !!N;
 const isAndroid = /Android/i.test(navigator.userAgent);
+// iPhones and iPads get the web versions of the apps instead of APKs (iPadOS says "Macintosh" but has a touch screen).
+const isIOS = !inApp && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// "Add to Home Screen" is easiest in Safari; other browsers and in-app browsers (Instagram, Facebook …) hide or lack it.
+const iosNotSafari = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|Instagram|FBAN|FBAV|Line\/|Snapchat|musical_ly|TikTok/.test(navigator.userAgent);
 // In the app the native frame already keeps the page clear of the status and navigation bar.
 if (inApp) document.documentElement.classList.add('in-app');
 const view = document.getElementById('view');
@@ -37,8 +41,17 @@ const T = {
     updates: 'Updates', updatesAuto: 'Laufen gleich von allein durch. Du musst nichts tun.', updatesTap: 'Tippe auf „Aktualisieren“.', storeItself: 'Der Store selbst',
     allFine: 'Alles ist aktuell', allFineSub: 'Neue Versionen kommen von allein.', apps: 'Apps', noApps: 'Noch keine Apps im Store.',
     pp: 'Im <b>Play Store</b> oben rechts aufs <b>Profilbild</b> → <b>Play Protect</b> → <b>Zahnrad</b>. Dort <b>„Erkennung schädlicher Apps verbessern“</b> ausschalten <span class="muted">(englisch: „Improve harmful app detection“)</span>. Den Schalter darüber, „Apps mit Play Protect scannen“, <b>an</b> lassen.',
-    forPhone: 'Für dein Android-Handy', scanOr: 'Scanne den Code mit der Kamera deines Handys oder öffne', openOn: 'Öffne',
-    forPhoneText: 'auf deinem Android-Handy und hol dir dort die BrochStore-App. Dann aktualisieren sich deine Apps von allein.',
+    forPhone: 'Für dein Handy', scanOr: 'Scanne den Code mit der Kamera deines Handys oder öffne', openOn: 'Öffne',
+    forPhoneText: 'auf deinem Handy. Auf Android holst du dir dort die BrochStore-App, auf dem iPhone kommen die Apps als Icon auf den Home-Bildschirm. Updates kommen von allein.',
+    iphone: 'Auf dem iPhone', iphoneText: 'Unsere Apps laufen auf dem iPhone ohne App Store. Tippe bei einer App auf <b>Holen</b>, dann zeigen wir dir Schritt für Schritt, wie sie als Icon auf deinen Home-Bildschirm kommt. Updates kommen von allein.',
+    webGet: 'Holen', webGetBig: 'Aufs iPhone holen', androidOnly: 'Nur Android', androidOnlyText: 'Diese App gibt es bisher nur für Android-Handys.',
+    howTitle: (n) => `So kommt ${n} auf dein iPhone`, howIntro: 'Dauert eine halbe Minute. Danach hast du ein Icon wie bei jeder anderen App.',
+    how1: (n) => `Unten auf <b>${n} öffnen</b> tippen. Die App öffnet sich in Safari.`,
+    how2: (share, dots) => `Auf ${share} <b>Teilen</b> tippen. Siehst du es nicht, zuerst auf ${dots} tippen.`,
+    how3: (plus) => `Nach unten wischen und ${plus} <b>Zum Home-Bildschirm</b> tippen. Steht es nicht da: zuerst auf <b>Mehr</b>.`,
+    how4: 'Oben rechts <b>Hinzufügen</b> tippen. Fertig! Ab jetzt startest du die App über das neue Icon.',
+    openWeb: (n) => `${n} öffnen`, safariFirst: 'Das klappt am besten in <b>Safari</b>, dem Browser mit dem Kompass. Öffne diese Seite bitte dort.',
+    webAlways: 'Diese Apps sind immer auf dem neuesten Stand. Updates musst du nie machen.', runsOn: 'Läuft auf', runsOnWeb: 'iPhone und Android',
     getApp: 'Hol dir die BrochStore-App', getAppText: 'Mit der App installierst du alles mit einem Tipp, und Updates kommen <b>von allein</b>.',
     step0: (pp) => `<b>Zuerst einmal:</b> ${pp} Sonst fragt Google bei jedem Update nach.`,
     step1: 'Unten auf <b>App herunterladen</b> tippen.', step2: 'Die Datei öffnen. Fragt das Handy, ob es Apps aus dieser Quelle installieren darf: <b>Erlauben</b>.',
@@ -72,8 +85,17 @@ const T = {
     updates: 'Updates', updatesAuto: 'They run by themselves in a moment. Nothing to do.', updatesTap: 'Tap “Update”.', storeItself: 'The store itself',
     allFine: 'Everything is up to date', allFineSub: 'New versions arrive by themselves.', apps: 'Apps', noApps: 'No apps in the store yet.',
     pp: 'In the <b>Play Store</b>, tap your <b>profile picture</b> (top right) → <b>Play Protect</b> → <b>gear icon</b>. Turn off <b>“Improve harmful app detection”</b>. Leave “Scan apps with Play Protect” <b>on</b>.',
-    forPhone: 'For your Android phone', scanOr: "Scan the code with your phone's camera or open", openOn: 'Open',
-    forPhoneText: 'on your Android phone and get the BrochStore app there. Then your apps update by themselves.',
+    forPhone: 'For your phone', scanOr: "Scan the code with your phone's camera or open", openOn: 'Open',
+    forPhoneText: 'on your phone. On Android you get the BrochStore app there, on an iPhone the apps go onto your Home Screen as icons. Updates arrive by themselves.',
+    iphone: 'On your iPhone', iphoneText: 'Our apps run on the iPhone without the App Store. Tap <b>Get</b> on an app and we show you step by step how it lands on your Home Screen as an icon. Updates arrive by themselves.',
+    webGet: 'Get', webGetBig: 'Get it on your iPhone', androidOnly: 'Android only', androidOnlyText: 'This app is only available for Android phones so far.',
+    howTitle: (n) => `How to get ${n} on your iPhone`, howIntro: 'Takes half a minute. Afterwards you have an icon like any other app.',
+    how1: (n) => `Tap <b>Open ${n}</b> below. The app opens in Safari.`,
+    how2: (share, dots) => `Tap ${share} <b>Share</b>. If you can't see it, tap ${dots} first.`,
+    how3: (plus) => `Swipe down and tap ${plus} <b>Add to Home Screen</b>. Not there? Tap <b>More</b> first.`,
+    how4: 'Tap <b>Add</b> at the top right. Done! From now on start the app from its new icon.',
+    openWeb: (n) => `Open ${n}`, safariFirst: 'This works best in <b>Safari</b>, the browser with the compass. Please open this page there.',
+    webAlways: 'These apps are always up to date. You never have to update them.', runsOn: 'Runs on', runsOnWeb: 'iPhone and Android',
     getApp: 'Get the BrochStore app', getAppText: 'With the app you install everything with one tap, and updates arrive <b>by themselves</b>.',
     step0: (pp) => `<b>First, once:</b> ${pp} Otherwise Google asks on every update.`,
     step1: 'Tap <b>Download app</b> below.', step2: 'Open the file. If the phone asks whether it may install apps from this source: <b>Allow</b>.',
@@ -123,6 +145,9 @@ const I = {
   down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   close: '<svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
   shield: '<svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  share: '<svg class="i" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>',
+  dots: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01" stroke-width="3"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
   refresh: '<svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>',
 };
 
@@ -234,6 +259,7 @@ function ratingSection(a) {
 /** What the button for an app should say and do. */
 function stateOf(a) {
   if (S.busy[a.pkg]) return 'busy';
+  if (isIOS) return a.web ? 'web' : 'androidOnly';
   if (!inApp) return 'download';
   if (S.info && a.minSdk > S.info.sdk) return 'tooOld';
   const have = S.installed[a.pkg];
@@ -251,6 +277,8 @@ function button(a, big = false) {
     return `<button class="${cls}busy" disabled><span class="bar" style="width:${b.phase === 'download' ? Math.max(4, b.percent) : 100}%"></span><span class="lbl">${label}</span></button>`;
   }
   if (st === 'download') return `<a class="${cls}${big ? 'primary' : ''}" href="${esc(a.apk)}" download data-stop>${I.down}<span>${big ? t('downloadSize', mb(a.size)) : t('get')}</span></a>`;
+  if (st === 'web') return `<button class="${cls}primary" data-act="web" data-pkg="${esc(a.pkg)}">${big ? `${I.plus} ${t('webGetBig')}` : t('webGet')}</button>`;
+  if (st === 'androidOnly') return `<button class="${cls}" disabled>${t('androidOnly')}</button>`;
   if (st === 'tooOld') return `<button class="${cls}" disabled>${t('cant')}</button>`;
   if (st === 'install') return `<button class="${cls}primary" data-act="install" data-pkg="${esc(a.pkg)}">${t('install')}</button>`;
   if (st === 'update') return `<button class="${cls}primary" data-act="install" data-pkg="${esc(a.pkg)}">${t('update')}</button>`;
@@ -297,6 +325,7 @@ window.brochEvent = (e) => {
 const routes = [
   [/^\/$/, home],
   [/^\/app\/([\w.]+)$/, appPage],
+  [/^\/app\/([\w.]+)\/iphone$/, iphoneGuide],
   [/^\/(einstellungen|settings)$/, settings],
 ];
 
@@ -341,7 +370,9 @@ function home() {
     }
   }
   html += `<div class="sec"><h2>${t('apps')}</h2><span class="muted small">${c.apps.length}</span></div>`;
-  html += c.apps.length ? `<div class="apps">${c.apps.map((a) => (a.shots?.length ? showcase(a) : row(a))).join('')}</div>` : `<div class="empty">${t('noApps')}</div>`;
+  // on an iPhone the apps it can use come first
+  const apps = isIOS ? [...c.apps.filter((a) => a.web), ...c.apps.filter((a) => !a.web)] : c.apps;
+  html += c.apps.length ? `<div class="apps">${apps.map((a) => (a.shots?.length ? showcase(a) : row(a))).join('')}</div>` : `<div class="empty">${t('noApps')}</div>`;
   if (!inApp) html += `<footer class="foot">${langSwitch()}</footer>`;
   view.innerHTML = html;
 }
@@ -369,6 +400,10 @@ function showcase(a) {
 }
 
 function getTheApp(c) {
+  if (isIOS) {
+    return `<div class="card hero"><h2>${t('iphone')}</h2><p class="muted">${t('iphoneText')}</p>
+      ${iosNotSafari ? `<p class="note">${t('safariFirst')}</p>` : ''}</div>`;
+  }
   if (!isAndroid) {
     let qr = '';
     try { qr = window.qrSvg ? window.qrSvg(location.origin) : ''; } catch { qr = ''; }
@@ -402,6 +437,7 @@ async function appPage(pkg) {
     <div class="head">${icon(a, true)}<div><h1>${esc(tx(a, 'name'))}</h1><div class="sub">${esc(tx(a, 'category') || 'App')}${a.rating?.count ? ` <span class="rate">${avgText(a.rating)} (${a.rating.count})</span>` : ''}</div>
       ${have ? `<div class="muted small">${esc(t('installed', have.name))}</div>` : ''}</div></div>
     ${button(a, true)}
+    ${isIOS && !a.web ? `<p class="muted small" style="text-align:center;margin-top:8px">${t('androidOnlyText')}</p>` : ''}
     ${!inApp && isAndroid && S.catalog.store ? `<p class="muted small" style="text-align:center;margin-top:8px">${t('tipApp')}</p>` : ''}
     ${a.screenshots?.length ? `<div class="shots">${a.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${t('picture', i + 1)}" data-shot="${i}" loading="lazy">`).join('')}</div>` : ''}
     ${tx(a, 'summary') ? `<p class="lead">${esc(tx(a, 'summary'))}</p>` : ''}
@@ -410,11 +446,32 @@ async function appPage(pkg) {
     ${tx(a, 'description') ? `<details class="more"><summary>${t('moreAbout')}</summary><div class="text">${md(tx(a, 'description'))}</div></details>` : ''}
     <details class="more"><summary>${t('infos')}</summary><dl class="info">
       <dt>${t('version')}</dt><dd>${esc(a.versionName)}</dd>
-      <dt>${t('size')}</dt><dd>${mb(a.size)}</dd>
+      ${isIOS ? '' : `<dt>${t('size')}</dt><dd>${mb(a.size)}</dd>`}
       <dt>${t('updated')}</dt><dd>${day(a.updatedAt)}</dd>
-      <dt>${t('needs')}</dt><dd>${t('orNewer', androidName(a.minSdk))}</dd>
+      ${isIOS && a.web ? `<dt>${t('runsOn')}</dt><dd>${t('runsOnWeb')}</dd>` : `<dt>${t('needs')}</dt><dd>${t('orNewer', androidName(a.minSdk))}</dd>`}
     </dl></details>
     ${inApp && have ? `<div style="text-align:center"><button class="linkbtn" data-act="uninstall" data-pkg="${esc(pkg)}">${t('uninstall')}</button></div>` : ''}`;
+}
+
+/** iPhone: how to put the web version of an app on the Home Screen, with the same symbols Safari shows. */
+function iphoneGuide(pkg) {
+  const a = S.catalog?.apps.find((x) => x.pkg === pkg);
+  const backbar = `<div class="back"><button class="iconbtn" data-act="back" aria-label="${t('back')}">${I.back}</button></div>`;
+  if (!S.catalog) { view.innerHTML = backbar + '<div class="skeleton" style="height:120px"></div>'; return; }
+  if (!a?.web) { history.replaceState({}, '', `/app/${pkg}`); render(); return; }
+  const name = esc(tx(a, 'name'));
+  const sym = (svg) => `<span class="ios-sym">${svg}</span>`;
+  view.innerHTML = backbar + `
+    <div class="head">${icon(a, true)}<div><h1>${t('howTitle', name)}</h1><div class="muted small">${t('howIntro')}</div></div></div>
+    ${iosNotSafari ? `<div class="card warn"><p class="note" style="margin:0">${t('safariFirst')}</p></div>` : ''}
+    <div class="card"><ol class="steps big">
+      <li><span>${t('how1', name)}</span></li>
+      <li><span>${t('how2', sym(I.share), sym(I.dots))}</span></li>
+      <li><span>${t('how3', sym(I.plus))}</span></li>
+      <li><span>${t('how4')}</span></li>
+    </ol></div>
+    <a class="btn primary big block" href="${esc(a.web)}">${t('openWeb', name)}</a>
+    <p class="muted small" style="text-align:center;margin-top:10px">${t('webAlways')}</p>`;
 }
 
 function settings() {
@@ -464,6 +521,7 @@ view.addEventListener('click', (e) => {
   if (!act) return go(el.dataset.go);
   e.stopPropagation();
   if (act === 'install') install(el.dataset.pkg);
+  else if (act === 'web') go(`/app/${el.dataset.pkg}/iphone`);
   else if (act === 'open') N.open(el.dataset.pkg);
   else if (act === 'uninstall') N.uninstall(el.dataset.pkg);
   else if (act === 'pp') {

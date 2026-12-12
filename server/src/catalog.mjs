@@ -17,6 +17,11 @@ function english(meta) {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** store.json "web": the address of the app's web version, offered to iPhones instead of the APK. Only https. */
+function webUrl(v) {
+  try { const u = new URL(String(v ?? '')); return u.protocol === 'https:' ? u.href : null; } catch { return null; }
+}
+
 export class Catalog {
   constructor(cfg) {
     this.cfg = cfg;
@@ -131,6 +136,7 @@ export class Catalog {
       color: /^#[0-9a-f]{6}$/i.test(meta.color ?? '') ? meta.color : '#F76707',
       hidden: !!meta.hidden,
       en: english(meta),
+      web: webUrl(meta.web),
       icon: meta.icon, screenshots: meta.screenshots,
       version, history,
       // the version before stays downloadable a while, so a phone that is downloading right now can finish
@@ -198,6 +204,7 @@ export class Catalog {
       size: a.version.size, sha256: a.version.sha256, apk: `/apk/${a.version.file}`, updatedAt: a.updatedAt,
       shots: (a.screenshots ?? []).slice(0, 3),   // the start page shows a few pictures of every app
       en: a.en ? { name: a.en.name, summary: a.en.summary, category: a.en.category } : undefined,
+      web: a.web ?? null,
     };
   }
 

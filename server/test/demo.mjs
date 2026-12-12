@@ -16,7 +16,7 @@ ${[0, 1, 2, 3, 4].map((i) => `<rect x="24" y="${340 + i * 90}" width="342" heigh
 
 const apps = {
   'subpv/juice': { releases: [{ tag: 'v0.6.13', name: 'Juice 0.6.13', date: '2026-12-10T18:00:00Z', body: '- Liedtexte erscheinen jetzt von allein\n- Weihnachts-Rückblick („Wrapped“)\n- Kleine Fehler behoben', apk: fx('dk.maidev.juice-613.apk') }],
-    files: { 'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik vom eigenen Server, auch offline.', category: 'Musik & Audio', en: { summary: 'Your music from your own server, offline too.', category: 'Music & Audio' } }),
+    files: { 'store/store.json': JSON.stringify({ name: 'Juice', summary: 'Deine Musik vom eigenen Server, auch offline.', category: 'Musik & Audio', web: 'https://example.org/juice', en: { summary: 'Your music from your own server, offline too.', category: 'Music & Audio' } }),
       'store/description.md': 'Juice spielt die Musik vom Familien-Server ab.\n\n- Playlists und Alben\n- Offline hören\n- Liedtexte zum Mitsingen\n- Hörbücher merken sich die Stelle',
       'store/icon.svg': icon('#F76707', 'J'), 'store/screenshots/1.svg': shot('#F76707', 'Startseite', 1), 'store/screenshots/2.svg': shot('#F2A541', 'Album', 2), 'store/screenshots/3.svg': shot('#E9879A', 'Liedtext', 3) } },
   'subpv/sport': { releases: [{ tag: 'v1.4.5', date: '2026-12-08T09:00:00Z', body: 'Neuer Wochen-Widget.', apk: fx('app.sport.training-1405.apk') }],

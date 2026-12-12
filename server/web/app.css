@@ -164,3 +164,9 @@ details.more > .text, details.more > .info { margin: 10px 0 0; }
 .seg button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; font-size: .9rem; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
 .seg button.on { background: var(--accent); color: #fff; }
 .foot { display: flex; justify-content: center; margin: 28px 0 8px; }
+
+/* iPhone: Safari's own symbols inside the steps, so people find the same picture on their screen */
+.ios-sym { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--card2); color: #3b9cff; vertical-align: middle; margin: -4px 2px 0; }
+.ios-sym .i { width: 19px; height: 19px; }
+.steps.big { gap: 16px; margin: 4px 0; } .steps.big li { font-size: 1.02rem; }
+.note { color: var(--gold); }
