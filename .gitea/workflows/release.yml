@@ -24,7 +24,13 @@ jobs:
           BROCH_KEYSTORE_PASSWORD: ${{ secrets.BROCH_KEYSTORE_PASSWORD }}
           TAG: ${{ gitea.ref_name }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/broch.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/broch.jks" || true
+          echo "Schlüssel-Prüfsumme: $(sha256sum "$RUNNER_TEMP/broch.jks" | cut -c1-16)"
+          if ! keytool -list -keystore "$RUNNER_TEMP/broch.jks" -storepass "$BROCH_KEYSTORE_PASSWORD" -alias brochstore > /dev/null 2>&1; then
+            echo "::error::Schlüssel lässt sich nicht öffnen: BROCH_KEYSTORE_BASE64 unvollständig oder BROCH_KEYSTORE_PASSWORD falsch."
+            echo "Vergleiche die Prüfsumme oben mit: sha256sum brochstore.jks (erste 16 Zeichen)"
+            exit 1
+          fi
           export BROCH_KEYSTORE_FILE="$RUNNER_TEMP/broch.jks"
           cd android && ./gradlew assembleRelease --no-daemon -PversionName="${TAG#v}"
       - name: Ans Gitea-Release hängen
