@@ -184,6 +184,11 @@ function home() {
       <p class="muted">Damit BrochStore Apps installieren und von allein aktualisieren kann, musst du es <b>einmal</b> erlauben. Tippe unten, schalte den Schalter ein und komm zurück.</p>
       <div class="row" style="margin-top:12px"><button class="btn primary block" data-act="allow">Erlauben</button></div></div>`;
   }
+  if (inApp && S.info?.canInstall && N.openPlayProtect && !localStorage.getItem('ppDone')) {
+    html += `<div class="card warn"><h2>${I.shield} Einmal einrichten</h2>
+      <p class="muted">Damit Google nicht bei jedem Update fragt: Tippe auf <b>Play Protect öffnen</b> und schalte <b>„Erkennung schädlicher Apps verbessern“</b> aus <span class="small">(englisch: „Improve harmful app detection“)</span>. Den Schalter darüber an lassen. Dann zurückkommen.</p>
+      <div class="row" style="margin-top:12px;gap:10px"><button class="btn primary" data-act="pp">Play Protect öffnen</button><button class="btn" data-act="ppdone">Erledigt</button></div></div>`;
+  }
   if (inApp) {
     const updates = c.apps.filter((a) => S.installed[a.pkg] && S.installed[a.pkg].code < a.versionCode);
     const storeUpd = c.store && S.info && S.info.versionCode < c.store.versionCode;
@@ -261,7 +266,7 @@ function settings() {
   view.innerHTML = `<div class="back"><button class="iconbtn" data-act="back" aria-label="Zurück">${I.back}</button><h1>Einstellungen</h1></div>
     <div class="card"><label class="switch-row"><div><b>Apps von allein aktualisieren</b><div class="muted small">Neue Versionen werden im Hintergrund installiert, wie beim Play Store. Empfohlen.</div></div>
       <input type="checkbox" class="switch" data-act="auto" ${i.autoUpdate ? 'checked' : ''}></label></div>
-    <div class="card"><h2>${I.shield} Kein Google-Fenster bei Updates</h2><p class="muted small" style="margin-top:6px">Fragt Google Play Protect bei einem Update, ob es die App „scannen“ soll? Das stellst du einmal ab: ${PLAY_PROTECT}</p></div>
+    <div class="card"><h2>${I.shield} Kein Google-Fenster bei Updates</h2><p class="muted small" style="margin-top:6px">Fragt Google Play Protect bei einem Update, ob es die App „scannen“ soll? Das stellst du einmal ab: ${PLAY_PROTECT}</p>${N?.openPlayProtect ? `<button class="btn block" data-act="pp" style="margin-top:12px">Play Protect öffnen</button>` : ''}</div>
     <div class="card"><button class="btn block" data-act="check">${I.refresh} Jetzt nach Updates suchen</button></div>
     <div class="card"><dl class="info" style="margin:0">
       <dt>BrochStore</dt><dd>${esc(i.versionName ?? '')}</dd>
@@ -295,6 +300,12 @@ view.addEventListener('click', (e) => {
   if (act === 'install') install(t.dataset.pkg);
   else if (act === 'open') N.open(t.dataset.pkg);
   else if (act === 'uninstall') N.uninstall(t.dataset.pkg);
+  else if (act === 'pp') {
+    const r = N.openPlayProtect();
+    if (r === 'store') toast('Im Play Store: Profilbild → Play Protect → Zahnrad');
+    else if (r === 'none') toast('Bitte im Play Store: Profilbild → Play Protect → Zahnrad');
+  }
+  else if (act === 'ppdone') { localStorage.setItem('ppDone', '1'); render(); }
   else if (act === 'allow') allowInstalls();
   else if (act === 'back') history.length > 1 ? history.back() : go('/');
   else if (act === 'reload') load().then(render);

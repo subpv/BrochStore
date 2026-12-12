@@ -66,6 +66,31 @@ final class Bridge {
         a.runOnUiThread(() -> a.startActivity(i));
     }
 
+    /**
+     * Opens Play Protect's settings, where "Improve harmful app detection" makes Google ask to upload
+     * every new version. Google documents no intent for this page, so fall back to the Play Store.
+     * Returns "settings", "store" or "none" so the page can say what to do next.
+     */
+    @JavascriptInterface
+    public String openPlayProtect() {
+        if (!trusted()) return "none";
+        android.content.pm.PackageManager pm = a.getPackageManager();
+        Intent[] tries = {
+            new Intent("com.google.android.gms.settings.VERIFY_APPS_SETTINGS"),
+            new Intent().setClassName("com.google.android.gms", "com.google.android.gms.security.settings.VerifyAppsSettingsActivity"),
+        };
+        for (Intent i : tries) {
+            if (i.resolveActivity(pm) != null) { a.runOnUiThread(() -> start(i)); return "settings"; }
+        }
+        Intent play = pm.getLaunchIntentForPackage("com.android.vending");
+        if (play != null) { a.runOnUiThread(() -> start(play)); return "store"; }
+        return "none";
+    }
+
+    private void start(Intent i) {
+        try { a.startActivity(i); } catch (Exception ignored) { }
+    }
+
     @JavascriptInterface
     public void setAutoUpdate(boolean on) {
         if (!trusted()) return;
