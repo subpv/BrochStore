@@ -110,3 +110,15 @@ BrochStore zeigt sie unter *Updates*, einmal *Aktualisieren* tippen. Danach geh�
 - Play Protect kann bei der **ersten** Installation einer App einmal fragen. Updates fragt es nicht mehr.
 - Google will ab 2027 auch für Apps außerhalb des Play Stores bestätigte Entwickler verlangen
   (kostenloses Konto für Hobby-Entwickler). Wenn das kommt, musst du deine Signierschlüssel dort einmal anmelden.
+
+## Bewertungen und Kommentare
+
+Jedes Gerät kann jede App einmal bewerten (1–5 Sterne, optional Name und Kommentar) und seine Bewertung
+später ändern oder löschen. Gespeichert wird alles in `reviews.json` im Datenordner; von den Geräten nur ein
+Fingerabdruck, nie die Geräte-Kennung selbst.
+
+Einen unpassenden Kommentar löschen (die `id` steht in der Liste unter `/api/apps/<paket>/reviews`):
+
+```bash
+curl -X DELETE -H "Authorization: Bearer DEIN_ADMIN_TOKEN" https://store.maidev.dk/api/apps/<paket>/reviews/<id>
+```

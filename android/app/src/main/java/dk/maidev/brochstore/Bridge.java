@@ -16,13 +16,17 @@ final class Bridge {
 
     private boolean trusted() { return a.onStorePage(); }
 
+    /** device: Android's ID for this app on this phone; stays the same after a reinstall (one rating per phone). */
+    @android.annotation.SuppressLint("HardwareIds")
     @JavascriptInterface
     public String info() throws Exception {
         if (!trusted()) return "{}";
+        String device = Settings.Secure.getString(a.getContentResolver(), Settings.Secure.ANDROID_ID);
         return new JSONObject()
                 .put("versionCode", BuildConfig.VERSION_CODE).put("versionName", BuildConfig.VERSION_NAME)
                 .put("sdk", Build.VERSION.SDK_INT).put("canInstall", Store.canInstall(a))
-                .put("autoUpdate", Store.autoUpdate(a)).toString();
+                .put("autoUpdate", Store.autoUpdate(a))
+                .put("device", device == null ? "" : "a-" + device).toString();
     }
 
     /** pkgs: JSON list of package names → { pkg: { code, name, mine } } for the installed ones. */

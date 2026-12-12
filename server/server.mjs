@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Catalog } from './src/catalog.mjs';
+import { Reviews, RateLimit } from './src/reviews.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -25,6 +26,9 @@ const cfg = {
 if (!cfg.giteaUrl) console.warn('GITEA_URL is not set: the store stays empty');
 
 const catalog = new Catalog(cfg);
+fs.mkdirSync(cfg.dataDir, { recursive: true });
+const reviews = new Reviews(cfg.dataDir);
+const reviewLimit = new RateLimit(30, 3600_000);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.apk': 'application/vnd.android.package-archive' };
@@ -107,13 +111,38 @@ async function handle(req, res) {
     return send(res, 200, { ignored: kind });
   }
 
+  // --- ratings and comments: GET everyone, PUT/DELETE the own one (device in X-Broch-Device), DELETE …/<id> admin ---
+  const rv = /^\/api\/apps\/([\w.]+)\/reviews(?:\/([0-9a-f]{12}))?$/.exec(p);
+  if (rv) {
+    const pkg = rv[1], app = catalog.state.apps[pkg];
+    if (!app || pkg === cfg.storePackage || app.hidden) return send(res, 404, { error: 'unknown app' });
+    const device = String(req.headers['x-broch-device'] || '');
+    if (req.method === 'GET' || req.method === 'HEAD') return send(res, 200, reviews.list(pkg, device));
+    if (rv[2]) {
+      if (req.method !== 'DELETE') return send(res, 405, 'method not allowed');
+      if (!isAdmin(req)) return send(res, 401, { error: 'admin token needed' });
+      return reviews.remove(pkg, { id: rv[2] }) ? send(res, 200, reviews.list(pkg)) : send(res, 404, { error: 'no such review' });
+    }
+    const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '');
+    if (!reviewLimit.ok(ip)) return send(res, 429, { error: 'Zu viele Bewertungen auf einmal. Bitte später nochmal.' });
+    if (req.method === 'DELETE') { reviews.remove(pkg, { device }); return send(res, 200, reviews.list(pkg, device)); }
+    if (req.method !== 'PUT') return send(res, 405, 'method not allowed');
+    let body;
+    try { body = JSON.parse((await readBody(req, 8192)).toString('utf8')); } catch { return send(res, 400, { error: 'bad json' }); }
+    const err = reviews.put(pkg, { ...body, device }, app.version.name);
+    return err ? send(res, 400, { error: err }) : send(res, 200, reviews.list(pkg, device));
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && p === '/api/sync')) return send(res, 405, 'method not allowed');
 
   // --- API ---
-  if (p === '/api/catalog') return send(res, 200, catalog.overview());
+  if (p === '/api/catalog') {
+    const o = catalog.overview();
+    return send(res, 200, { ...o, apps: o.apps.map((a) => ({ ...a, rating: reviews.summary(a.pkg) })) });
+  }
   if (p.startsWith('/api/apps/')) {
     const d = catalog.details(p.slice('/api/apps/'.length));
-    return d ? send(res, 200, d) : send(res, 404, { error: 'unknown app' });
+    return d ? send(res, 200, { ...d, rating: reviews.summary(d.pkg) }) : send(res, 404, { error: 'unknown app' });
   }
   if (p === '/api/status') {
     if (!isAdmin(req)) return send(res, 401, { error: 'admin token needed' });

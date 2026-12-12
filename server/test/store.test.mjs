@@ -144,3 +144,41 @@ test('page files carry a content fingerprint, so a proxy cache can never serve a
   }
   assert.equal((await get('/index.html')).headers.get('cache-control'), 'no-cache');
 });
+
+test('ratings: one per device, changeable, average in the catalog, admin can remove a comment', async () => {
+  const url = '/api/apps/dk.maidev.juice/reviews';
+  const put = (device, body) => get(url, { method: 'PUT', headers: { 'X-Broch-Device': device, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  assert.equal((await put('w-phone-one-111', { stars: 6 })).status, 400);                 // 1–5 only
+  assert.equal((await put('x', { stars: 5 })).status, 400);                               // no valid device
+  assert.equal((await put('w-phone-one-111', { stars: 5, name: 'Oma', text: 'Super <b>App</b>' })).status, 200);
+  assert.equal((await put('w-phone-two-222', { stars: 2 })).status, 200);                 // stars without comment
+  let r = await json(url, { headers: { 'X-Broch-Device': 'w-phone-one-111' } });
+  assert.equal(r.count, 2);
+  assert.equal(r.avg, 3.5);
+  assert.deepEqual(r.dist, [0, 1, 0, 0, 1]);
+  assert.equal(r.mine.stars, 5);
+  assert.equal(r.reviews.length, 1);                                                      // only reviews with text are listed
+  assert.equal(r.reviews[0].text, 'Super <b>App</b>');                                    // stored as text, the page escapes it
+  assert.ok(!JSON.stringify(r).includes('phone-one'), 'device IDs never leave the server');
+
+  // the same phone again changes its review instead of adding one
+  await put('w-phone-two-222', { stars: 4, text: 'Doch gut' });
+  r = await json(url);
+  assert.equal(r.count, 2);
+  assert.equal(r.avg, 4.5);
+  assert.equal(r.mine, null);
+
+  const cat = await json('/api/catalog');
+  assert.deepEqual(cat.apps.find((a) => a.pkg === 'dk.maidev.juice').rating, { avg: 4.5, count: 2 });
+
+  // removing: own review by device, someone else's only with the admin token
+  const id = r.reviews.find((x) => x.text === 'Doch gut').id;
+  assert.equal((await get(`${url}/${id}`, { method: 'DELETE' })).status, 401);
+  assert.equal((await get(`${url}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${ADMIN}` } })).status, 200);
+  await get(url, { method: 'DELETE', headers: { 'X-Broch-Device': 'w-phone-one-111' } });
+  assert.equal((await json(url)).count, 0);
+
+  assert.equal((await get('/api/apps/dk.maidev.brochstore/reviews')).status, 404);       // the store itself is not rated
+  assert.equal((await get('/api/apps/no.such.app/reviews')).status, 404);
+});

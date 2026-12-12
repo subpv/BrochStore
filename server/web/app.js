@@ -11,6 +11,8 @@ const view = document.getElementById('view');
 const S = {
   catalog: null,       // { store, apps, lastSync }
   details: {},         // pkg → details
+  reviews: {},         // pkg → { avg, count, dist, mine, reviews }
+  draft: {},           // pkg → { stars, name, text } of the rating being written
   installed: {},       // pkg → { code, name, mine }   (app only)
   info: null,          // { versionCode, versionName, sdk, canInstall, autoUpdate }  (app only)
   busy: {},            // pkg → { phase: 'download'|'install'|'wait', percent }
@@ -90,6 +92,52 @@ async function details(pkg) {
     S.details[pkg] = await r.json();
   }
   return S.details[pkg];
+}
+
+// ---------- ratings ----------
+/** One rating per phone: the app's Android ID, in a browser a random ID it keeps. */
+function deviceId() {
+  if (S.info?.device) return S.info.device;
+  let id = localStorage.getItem('brochDevice');
+  if (!id) {
+    id = 'w-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('brochDevice', id);
+  }
+  return id;
+}
+
+async function reviews(pkg, init = {}) {
+  const r = await fetch(`/api/apps/${encodeURIComponent(pkg)}/reviews`, { cache: 'no-store', ...init, headers: { 'X-Broch-Device': deviceId(), ...(init.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'Das hat nicht geklappt');
+  S.reviews[pkg] = body;
+  const d = S.draft[pkg];
+  if (body.mine && !d) S.draft[pkg] = { stars: body.mine.stars, name: body.mine.name, text: body.mine.text };
+  return body;
+}
+
+const stars = (n, cls = '') => `<span class="stars ${cls}" aria-label="${n} von 5 Sternen">${[1, 2, 3, 4, 5].map((i) => `<i class="${n >= i - 0.25 ? 'on' : n >= i - 0.75 ? 'half' : ''}">★</i>`).join('')}</span>`;
+const avgText = (r) => (r?.count ? `★ ${String(r.avg).replace('.', ',')}` : '');
+
+function ratingSection(a) {
+  const r = S.reviews[a.pkg];
+  if (!r) return '<div class="sec"><h2>Bewertungen</h2></div><div class="skeleton" style="height:90px"></div>';
+  const d = S.draft[a.pkg] ?? { stars: 0, name: localStorage.getItem('brochName') || '', text: '' };
+  const max = Math.max(1, ...r.dist);
+  const summary = r.count
+    ? `<div class="card rating"><div class="big"><b>${String(r.avg).replace('.', ',')}</b>${stars(r.avg)}<span class="muted small">${r.count} ${r.count === 1 ? 'Bewertung' : 'Bewertungen'}</span></div>
+        <div class="bars">${[5, 4, 3, 2, 1].map((n) => `<div><span>${n}</span><i style="width:${(r.dist[n - 1] / max) * 100}%"></i></div>`).join('')}</div></div>`
+    : '<p class="muted">Noch keine Bewertungen. Sei die oder der Erste!</p>';
+  const form = `<div class="card mine"><b>${r.mine ? 'Deine Bewertung' : 'Wie findest du die App?'}</b>
+      <div class="pick" role="radiogroup">${[1, 2, 3, 4, 5].map((i) => `<button class="${i <= d.stars ? 'on' : ''}" data-act="star" data-n="${i}" aria-label="${i} Sterne">★</button>`).join('')}</div>
+      <div class="more-fields${d.stars ? '' : ' hide'}">
+        <input class="field" data-draft="name" maxlength="40" placeholder="Dein Name (optional)" value="${esc(d.name || '')}">
+        <textarea class="field" data-draft="text" maxlength="1000" rows="3" placeholder="Was gefällt dir, was nicht? (optional)">${esc(d.text || '')}</textarea>
+        <div class="row" style="gap:10px"><button class="btn primary" data-act="rate" data-pkg="${esc(a.pkg)}">${r.mine ? 'Ändern' : 'Senden'}</button>
+        ${r.mine ? `<button class="linkbtn" data-act="unrate" data-pkg="${esc(a.pkg)}">Löschen</button>` : ''}</div>
+      </div></div>`;
+  const list = r.reviews.map((x) => `<div class="review"><div class="who"><b>${esc(x.name || 'Jemand')}</b>${stars(x.stars, 'small')}<span class="muted small">${day(x.edited || x.date)}</span></div><p>${esc(x.text)}</p></div>`).join('');
+  return `<div class="sec"><h2>Bewertungen</h2></div>${summary}${form}${list}`;
 }
 
 /** What the button for an app should say and do. */
@@ -217,7 +265,7 @@ const PLAY_PROTECT = `Im <b>Play Store</b> oben rechts aufs <b>Profilbild</b> �
 /** An app with pictures: name, button and a strip of screenshots. Pictures say more than a summary. */
 function showcase(a) {
   return `<div class="showcase" data-go="/app/${esc(a.pkg)}">
-    <div class="app">${icon(a)}<div class="meta"><div class="name">${esc(a.name)}</div><div class="sum">${esc(a.category || '')}</div></div>${button(a)}</div>
+    <div class="app">${icon(a)}<div class="meta"><div class="name">${esc(a.name)}</div><div class="sum">${esc(a.category || '')}${a.rating?.count ? ` <span class="rate">${avgText(a.rating)}</span>` : ''}</div></div>${button(a)}</div>
     <div class="strip">${a.shots.map((s) => `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div></div>`;
 }
 
@@ -248,16 +296,18 @@ async function appPage(pkg) {
     if (await details(pkg) && location.pathname === `/app/${pkg}`) render();
     return;
   }
+  if (!S.reviews[pkg]) reviews(pkg).then(() => location.pathname === `/app/${pkg}` && render()).catch(() => {});
   const have = S.installed[pkg];
   const latest = a.history?.[0];
   view.innerHTML = backbar + `
-    <div class="head">${icon(a, true)}<div><h1>${esc(a.name)}</h1><div class="sub">${esc(a.category || 'App')}</div>
+    <div class="head">${icon(a, true)}<div><h1>${esc(a.name)}</h1><div class="sub">${esc(a.category || 'App')}${a.rating?.count ? ` <span class="rate">${avgText(a.rating)} (${a.rating.count})</span>` : ''}</div>
       ${have ? `<div class="muted small">Installiert: ${esc(have.name)}</div>` : ''}</div></div>
     ${button(a, true)}
     ${!inApp && isAndroid && S.catalog.store ? '<p class="muted small" style="text-align:center;margin-top:8px">Tipp: Mit der BrochStore-App kommen Updates von allein.</p>' : ''}
     ${a.screenshots?.length ? `<div class="shots">${a.screenshots.map((s, i) => `<img src="${esc(s)}" alt="Bild ${i + 1}" data-shot="${i}" loading="lazy">`).join('')}</div>` : ''}
     ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
     ${latest ? `<div class="card new"><b>Neu in ${esc(a.versionName)}</b> <span class="when">· ${day(latest.date)}</span><div class="text">${md(latest.notes) || '<p class="muted">Kleine Verbesserungen.</p>'}</div></div>` : ''}
+    ${ratingSection(a)}
     ${a.description ? `<details class="more"><summary>Mehr über die App</summary><div class="text">${md(a.description)}</div></details>` : ''}
     <details class="more"><summary>Infos</summary><dl class="info">
       <dt>Version</dt><dd>${esc(a.versionName)}</dd>
@@ -296,6 +346,14 @@ function viewer(list, start) {
   v.addEventListener('click', (e) => { if (e.target.closest('.iconbtn') || e.target === v) history.back(); });
 }
 
+// typed rating text lives in S.draft, so a re-render (progress, resume) never loses it
+view.addEventListener('input', (e) => {
+  const f = e.target.dataset?.draft;
+  if (!f) return;
+  const pkg = location.pathname.split('/')[2];
+  S.draft[pkg] = { ...(S.draft[pkg] ?? { stars: 0 }), [f]: e.target.value };
+});
+
 // ---------- clicks ----------
 view.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act],[data-go],[data-shot],[data-stop]');
@@ -312,6 +370,25 @@ view.addEventListener('click', (e) => {
     const r = N.openPlayProtect();
     if (r === 'store') toast('Im Play Store: Profilbild → Play Protect → Zahnrad');
     else if (r === 'none') toast('Bitte im Play Store: Profilbild → Play Protect → Zahnrad');
+  }
+  else if (act === 'star') {
+    const pkg = location.pathname.split('/')[2], n = +t.dataset.n;
+    S.draft[pkg] = { ...(S.draft[pkg] ?? { name: localStorage.getItem('brochName') || '', text: '' }), stars: n };
+    view.querySelectorAll('.pick button').forEach((b) => b.classList.toggle('on', +b.dataset.n <= n));
+    view.querySelector('.more-fields')?.classList.remove('hide');
+  }
+  else if (act === 'rate') {
+    const pkg = t.dataset.pkg, d = S.draft[pkg];
+    if (!d?.stars) { toast('Tippe erst auf die Sterne'); return; }
+    if (d.name) localStorage.setItem('brochName', d.name);
+    t.disabled = true;
+    reviews(pkg, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(() => { toast('Danke für deine Bewertung!'); render(); })
+      .catch((err) => { toast(err.message); t.disabled = false; });
+  }
+  else if (act === 'unrate') {
+    const pkg = t.dataset.pkg;
+    reviews(pkg, { method: 'DELETE' }).then(() => { delete S.draft[pkg]; toast('Bewertung gelöscht'); render(); }).catch((err) => toast(err.message));
   }
   else if (act === 'ppdone') { localStorage.setItem('ppDone', '1'); render(); }
   else if (act === 'allow') allowInstalls();
