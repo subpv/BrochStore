@@ -202,7 +202,9 @@ function row(a) {
 
 function getTheApp(c) {
   if (!isAndroid) {
-    return `<div class="card hero"><h2>Für dein Android-Handy</h2><p class="muted">Öffne <b>${esc(location.host)}</b> auf deinem Android-Handy und hol dir dort die BrochStore-App. Dann aktualisieren sich deine Apps von allein.</p></div>`;
+    let qr = '';
+    try { qr = window.qrSvg ? window.qrSvg(location.origin) : ''; } catch { qr = ''; }
+    return `<div class="card hero qr-card"><div><h2>Für dein Android-Handy</h2><p class="muted">${qr ? 'Scanne den Code mit der Kamera deines Handys oder öffne' : 'Öffne'} <b>${esc(location.host)}</b> auf deinem Android-Handy und hol dir dort die BrochStore-App. Dann aktualisieren sich deine Apps von allein.</p></div>${qr}</div>`;
   }
   return `<div class="card hero"><h2>Hol dir die BrochStore-App</h2>
     <p class="muted">Mit der App installierst du alles mit einem Tipp, und Updates kommen <b>von allein</b>.</p>
