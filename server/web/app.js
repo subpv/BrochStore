@@ -130,6 +130,13 @@ function setLang(v) {
   if (N?.setLanguage) N.setLanguage(v === 'auto' ? '' : v);
   render();
 }
+/** Release notes may carry an English part after a line "English:" (or "EN:"); each language shows its own part. */
+function notes(text) {
+  const m = /^[ \t]*(?:-{3,}[ \t]*)?(?:english|en)[ \t]*:?[ \t]*(?:-{3,})?[ \t]*$/im.exec(text ?? '');
+  if (!m) return text ?? '';
+  const de = text.slice(0, m.index).trim(), en = text.slice(m.index + m[0].length).trim();
+  return (L === 'en' ? en : de) || de || en;
+}
 const num = (x) => String(x).replace('.', L === 'de' ? ',' : '.');
 
 // ---------- small helpers ----------
@@ -441,7 +448,7 @@ async function appPage(pkg) {
     ${!inApp && isAndroid && S.catalog.store ? `<p class="muted small" style="text-align:center;margin-top:8px">${t('tipApp')}</p>` : ''}
     ${a.screenshots?.length ? `<div class="shots">${a.screenshots.map((s, i) => `<img src="${esc(s)}" alt="${t('picture', i + 1)}" data-shot="${i}" loading="lazy">`).join('')}</div>` : ''}
     ${tx(a, 'summary') ? `<p class="lead">${esc(tx(a, 'summary'))}</p>` : ''}
-    ${latest ? `<div class="card new"><b>${esc(t('newIn', a.versionName))}</b> <span class="when">· ${day(latest.date)}</span><div class="text">${md(latest.notes) || `<p class="muted">${t('smallFixes')}</p>`}</div></div>` : ''}
+    ${latest ? `<div class="card new"><b>${esc(t('newIn', a.versionName))}</b> <span class="when">· ${day(latest.date)}</span><div class="text">${md(notes(latest.notes)) || `<p class="muted">${t('smallFixes')}</p>`}</div></div>` : ''}
     ${ratingSection(a)}
     ${tx(a, 'description') ? `<details class="more"><summary>${t('moreAbout')}</summary><div class="text">${md(tx(a, 'description'))}</div></details>` : ''}
     <details class="more"><summary>${t('infos')}</summary><dl class="info">
@@ -451,6 +458,11 @@ async function appPage(pkg) {
       ${isIOS && a.web ? `<dt>${t('runsOn')}</dt><dd>${t('runsOnWeb')}</dd>` : `<dt>${t('needs')}</dt><dd>${t('orNewer', androidName(a.minSdk))}</dd>`}
     </dl></details>
     ${inApp && have ? `<div style="text-align:center"><button class="linkbtn" data-act="uninstall" data-pkg="${esc(pkg)}">${t('uninstall')}</button></div>` : ''}`;
+}
+
+/** The app's web version shows its own "Add to Home Screen" hint at once when it sees where the visitor comes from. */
+function fromStore(url) {
+  try { const u = new URL(url); u.searchParams.set('from', 'brochstore'); return u.href; } catch { return url; }
 }
 
 /** iPhone: how to put the web version of an app on the Home Screen, with the same symbols Safari shows. */
@@ -470,7 +482,7 @@ function iphoneGuide(pkg) {
       <li><span>${t('how3', sym(I.plus))}</span></li>
       <li><span>${t('how4')}</span></li>
     </ol></div>
-    <a class="btn primary big block" href="${esc(a.web)}">${t('openWeb', name)}</a>
+    <a class="btn primary big block" href="${esc(fromStore(a.web))}">${t('openWeb', name)}</a>
     <p class="muted small" style="text-align:center;margin-top:10px">${t('webAlways')}</p>`;
 }
 

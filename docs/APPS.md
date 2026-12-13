@@ -59,6 +59,13 @@ git tag -a v1.2.3 -m "- Neue Liedtexte
 git push origin v1.2.3
 ```
 Der Text nach `-m` erscheint im Store unter **Was ist neu**.
+Für Englisch eine Zeile `English:` und darunter den englischen Text anhängen; wer den Store auf Englisch hat, sieht nur diesen Teil:
+```bash
+git tag -a v1.2.3 -m "- Neue Liedtexte
+
+English:
+- New lyrics"
+```
 
 Regeln:
 - Die Version muss bei jedem Release **größer** werden. Aus `1.2.3` wird die Android-Nummer `10203`,
